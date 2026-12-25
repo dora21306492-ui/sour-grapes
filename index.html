@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>葡萄棋</title>
+<meta name="claude:search" content="葡萄棋小遊戲：棋盤是一串倒三角形的葡萄，白頭翁和松鼠輪流吃 1 到 3 顆排成一線的葡萄，吃到最後一顆酸葡萄的人輸。可以跟電腦玩（三種程度），或兩個人用同一台輪流玩，有猜拳、提示、悔棋和賽後關鍵手。畫面是黃綠色葡萄棚配深紫色操作區。類似 Nim、取石子遊戲。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Huninn&display=swap">
+<style>
+:root{color-scheme:light dark;
+--field:light-dark(#cfe27d,#15301f);--leaf:light-dark(#bcd462,#1c3e28);--leaf2:light-dark(#7da536,#3f7d47);--vein:light-dark(#a5c75a,#5a9a5c);
+--glow:light-dark(#e8f3b4,#2b5838);--ink:light-dark(#2b1443,#eef6d6);--wood:light-dark(#6d4a2c,#7c5838);--wood2:light-dark(#54371f,#573b24);
+--wine:light-dark(#3a1a57,#221033);--lime:#d6ec7e;--soft:#d8c7ea;--hit:#d4245f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--wine);color:var(--ink);font:17px/1.55 Huninn,"PingFang TC","Microsoft JhengHei",sans-serif;font-synthesis:none;overflow-x:clip}
+h1,h2,p,fieldset{margin:0;padding:0;border:0}
+button,input{font:inherit}
+main{display:grid;min-height:100%}
+@media(min-width:680px){main{height:100%;grid-template-columns:minmax(0,1fr) clamp(310px,34vw,410px)}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+
+<style>
+.scene{position:relative;background:var(--field);overflow:hidden;display:flex;flex-direction:column;padding:18px 16px 10px}
+.scene header{position:relative;z-index:1}
+h1{font-size:clamp(34px,5vw,50px);line-height:1.05;font-weight:400}
+.scene header p{margin-top:4px}
+#board{display:block;width:100%;max-width:720px;margin:auto;overflow:visible;user-select:none;-webkit-user-select:none}
+@media(min-width:680px){#board{flex:1;min-height:0;height:0}}
+.g{cursor:pointer;touch-action:none;outline:none}
+.g .in{transition:transform .5s cubic-bezier(.5,-.2,.6,1),opacity .18s .36s}
+.g .body{fill:url(#gp)}
+.g .ring{fill:none;stroke:none}
+.g:hover .ring{stroke:#fff;stroke-width:3;stroke-opacity:.6}
+.g:focus-visible .ring{stroke:var(--ink);stroke-width:4;stroke-opacity:1}
+.g.sel .body{fill:url(#gs)}
+.g.sel .ring{stroke:#fff;stroke-width:4.5;stroke-opacity:1}
+.g.sel .in{transform:scale(1.07);transition-duration:.12s}
+.g .face{display:none}
+.g.last .face{display:block}
+.g.last .body{fill:url(#gl)}
+.g.last.sel .ring{stroke:var(--hit)}
+.g.gone .in{opacity:0}
+.wait .g{cursor:default}.wait .g:hover .ring{stroke:none}
+.sq,.hp{display:none}
+.sour .eye,.happy .eye{display:none}.sour .sq,.happy .hp{display:block}
+#board>*{pointer-events:none}#grapes .g{pointer-events:auto}#grapes .gone{pointer-events:none}
+#say rect,#say path{fill:#fff}#say text{fill:#2b1443;font-size:19px;text-anchor:middle}
+</style>
+<section class="scene" aria-label="棋盤">
+<header><h1>葡萄棋</h1><p id="sub">輪流吃葡萄，別吃到最後那顆酸的</p></header>
+<svg id="board" viewBox="0 0 480 520" role="group" aria-label="一串葡萄">
+<defs>
+<radialGradient id="gp" cx=".36" cy=".3" r=".8"><stop offset="0" stop-color="#9a63cf"/><stop offset=".45" stop-color="#5b2b8c"/><stop offset="1" stop-color="#2c1050"/></radialGradient>
+<radialGradient id="gs" cx=".36" cy=".3" r=".8"><stop offset="0" stop-color="#ff8fb4"/><stop offset=".5" stop-color="#dc2f6a"/><stop offset="1" stop-color="#8e0f42"/></radialGradient>
+<radialGradient id="gl" cx=".36" cy=".3" r=".8"><stop offset="0" stop-color="#f6ffb0"/><stop offset=".5" stop-color="#b9d93a"/><stop offset="1" stop-color="#6d9414"/></radialGradient>
+<g id="leaf"><path d="M0 0C-8-14-30-10-44-24C-40-34-46-44-58-52C-44-56-36-66-36-78C-24-74-14-80-8-92L0-110L8-92C14-80 24-74 36-78C36-66 44-56 58-52C46-44 40-34 44-24C30-10 8-14 0 0Z"/></g>
+<g id="veins" fill="none" stroke-linecap="round"><path d="M0-2V-92M0-14L-42-50M0-14L42-50M0-40L-28-68M0-40L28-68"/></g>
+</defs>
+<g style="fill:var(--leaf)">
+<use href="#leaf" transform="translate(-60 600) rotate(28) scale(3.4)"/><use href="#leaf" transform="translate(560 640) rotate(-34) scale(3.7)"/>
+<use href="#leaf" transform="translate(-250 250) rotate(70) scale(2.6)"/><use href="#leaf" transform="translate(730 260) rotate(-70) scale(2.8)"/>
+</g>
+<circle cx="240" cy="300" r="236" style="fill:var(--glow)"/>
+<path d="M-1200 128C-500 112-200 150 60 138S420 128 640 140S1300 120 1800 134" fill="none" style="stroke:var(--wood2)" stroke-width="17"/>
+<path d="M-1200 124C-500 108-200 146 60 134S420 124 640 136S1300 116 1800 130" fill="none" style="stroke:var(--wood)" stroke-width="11"/>
+<path d="M18 138C2 156 22 168 10 182C2 192-10 184-4 176M462 134C480 150 458 164 472 178C482 186 490 176 482 170" fill="none" style="stroke:var(--leaf2)" stroke-width="4" stroke-linecap="round"/>
+<g id="stems" fill="none" style="stroke:var(--leaf2)" stroke-linecap="round"></g>
+<g id="grapes"></g>
+<g style="fill:var(--leaf2);stroke:var(--vein)" stroke-width="3">
+<g transform="translate(232 136) rotate(-118) scale(.62)"><use href="#leaf" stroke="none"/><use href="#veins"/></g>
+<g transform="translate(250 136) rotate(112) scale(.7)"><use href="#leaf" stroke="none"/><use href="#veins"/></g>
+</g>
+
+<g id="c0" class="who" transform="translate(92 134)"><g class="b">
+<path d="M-26-24L-66 6L-54 15L-14-10Z" fill="#66733a"/>
+<path d="M-8-6V2M10-6V2" stroke="#3a3440" stroke-width="5" stroke-linecap="round"/>
+<path d="M-34-30C-36-62-8-80 16-72C40-62 42-30 24-12C10 0-22 0-34-30Z" fill="#e3e4d8"/>
+<path d="M24-12C10 0-22 0-34-30C-20-12 10-10 34-32C33-24 30-17 24-12Z" fill="#c2c6ae"/>
+<path d="M-37-36C-30-60-4-60 6-40C6-20-20-8-48-4C-42-16-39-26-37-36Z" fill="#92a040"/>
+<path d="M-41-18C-20-16-4-26 4-40C8-22-16-8-48-4Z" fill="#74822d"/>
+<circle cx="18" cy="-78" r="25" fill="#26222e"/>
+<path d="M12-102C-4-104-16-90-10-68C-2-74 10-84 12-102Z" fill="#fff"/>
+<path d="M0-62C10-50 30-49 40-64C28-68 14-69 0-62Z" fill="#fff"/>
+<path d="M39-87L61-78L40-76Z" fill="#4b4655"/><path d="M40-76L57-75L39-69Z" fill="#36313f"/>
+<g class="eye"><circle cx="26" cy="-83" r="6.5" fill="#fff"/><circle cx="27.500" cy="-83" r="4" fill="#1a1622"/><circle cx="29" cy="-85" r="1.400" fill="#fff"/></g>
+<path class="sq" d="M20-90L30-84L20-78" fill="none" stroke="#fff" stroke-width="3.500" stroke-linecap="round" stroke-linejoin="round"/>
+<path class="hp" d="M19-81C22-88 30-88 33-81" fill="none" stroke="#fff" stroke-width="3.500" stroke-linecap="round"/>
+</g></g>
+
+<g id="c1" class="who" transform="translate(388 132)"><g class="b">
+<path d="M8-4C58 4 84-44 62-82C50-102 18-102 18-84C38-84 42-60 30-44C22-32 12-24 4-14Z" fill="#6f5130"/>
+<path d="M24-10C58-14 74-50 58-78C72-46 56-6 8-4Z" fill="#543a20"/>
+<path d="M-24 0C-36-30-22-60 4-60C30-58 34-20 24 0Z" fill="#8d6c43"/>
+<path d="M-25-2C-33-26-22-48-6-50C6-34 4-12-2 0Z" fill="#b8512b"/>
+<ellipse cx="14" cy="-2" rx="15" ry="6" fill="#74552f"/><ellipse cx="-14" cy="-1" rx="13" ry="5" fill="#74552f"/>
+<circle cx="8" cy="-98" r="9" fill="#74552f"/><circle cx="-14" cy="-100" r="8" fill="#8d6c43"/><circle cx="-14" cy="-99" r="4" fill="#d9a98a"/>
+<ellipse cx="-8" cy="-78" rx="28" ry="23" fill="#8d6c43"/>
+<path d="M20-78C20-64 6-55-8-55C-18-55-26-58-31-64C-14-60 8-62 20-78Z" fill="#74552f"/>
+<ellipse cx="-24" cy="-69" rx="14" ry="10.500" fill="#e6cda6"/><ellipse cx="-36" cy="-73" rx="4" ry="3.200" fill="#3a2418"/>
+<path d="M-34-66C-30-63-26-63-22-66" fill="none" stroke="#3a2418" stroke-width="2.200" stroke-linecap="round"/>
+<path d="M2-42C-10-46-24-46-30-52" fill="none" stroke="#74552f" stroke-width="8" stroke-linecap="round"/>
+<g class="eye"><circle cx="-14" cy="-84" r="7" fill="#e6cda6"/><circle cx="-15" cy="-84" r="4.800" fill="#1f130c"/><circle cx="-16.500" cy="-86" r="1.500" fill="#fff"/></g>
+<path class="sq" d="M-8-91L-19-85L-8-79" fill="none" stroke="#1f130c" stroke-width="3.500" stroke-linecap="round" stroke-linejoin="round"/>
+<path class="hp" d="M-21-82C-18-90-10-90-7-82" fill="none" stroke="#1f130c" stroke-width="3.500" stroke-linecap="round"/>
+</g></g>
+
+<g id="say" aria-hidden="true"><rect x="166" y="16" width="160" height="42" rx="21"/><path id="tail"/><text x="246" y="44"></text></g>
+</svg>
+</section>
+
+<style>
+.side{background:var(--wine);color:#fff;padding:22px max(20px,env(safe-area-inset-right,0px)) 28px 20px;display:flex;flex-direction:column;gap:22px}
+@media(min-width:680px){.side{overflow-y:auto}}
+#status{font-size:25px;line-height:1.3;font-weight:400;text-wrap:balance}
+#note{color:var(--soft);min-height:1.55em;margin-top:4px}
+#acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+button{min-height:50px;padding:8px 18px;border:0;border-radius:25px;background:#ffffff24;color:#fff;cursor:pointer;flex:1 1 auto}
+button:hover{background:#ffffff38}
+button.go{background:var(--lime);color:#2b1443;font-size:20px;flex:1 1 100%;min-height:56px;border-radius:28px}
+button.go:not(:disabled):hover{background:#e6f7a0}
+button:disabled{background:#ffffff14;color:#cdbbe0;cursor:default}
+button:focus-visible,label:focus-within{outline:3px solid #fff;outline-offset:2px}
+</style>
+<aside class="side" aria-label="操作">
+<div>
+<h2 id="status" aria-live="polite">先猜拳，贏的先拿</h2>
+<p id="note"></p>
+<div id="acts"></div>
+</div>
+
+<style>
+#score{display:grid;grid-template-columns:1fr auto 1fr;align-items:baseline;text-align:center;border-block:1px solid #ffffff2e;padding-block:10px}
+#score b{font-weight:400;font-size:32px;line-height:1.1;color:var(--lime);display:block;font-variant-numeric:tabular-nums}
+#log{display:flex;flex-wrap:wrap;gap:8px}
+#log:empty{display:none}
+#log button{flex:0 0 auto;padding:6px 7px 4px;border-radius:12px;min-height:0;line-height:1.3;font-size:13px;color:#fff;text-align:center}
+#log button:disabled{background:#ffffff14;color:#fff}
+#log button.key{background:var(--hit)}
+#log svg{display:block;width:46px;margin:0 auto 2px}
+</style>
+<div id="score" aria-label="戰績"></div>
+<div id="log" aria-label="每一手的紀錄"></div>
+
+<style>
+.opts{display:grid;gap:14px}
+fieldset{display:grid;grid-template-columns:5.2em minmax(0,1fr);align-items:center}
+fieldset[hidden]{display:none}
+legend{float:left;padding:0;grid-row:1;color:var(--soft)}
+.seg{display:flex;background:#ffffff1c;border-radius:22px;padding:3px;grid-column:2}
+.seg label{flex:1;position:relative;text-align:center;border-radius:19px;min-height:40px;display:grid;place-items:center;cursor:pointer;font-size:16px;padding:0 4px}
+.seg input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
+.seg label:has(:checked){background:#fff;color:#2b1443}
+.rule{color:var(--soft);font-size:16px}
+.rule b{display:block;font-weight:400;color:#fff;font-size:19px;margin-bottom:2px}
+</style>
+<form class="opts" id="opts"></form>
+<p class="rule"><b>怎麼玩</b><span id="rule"></span></p>
+</aside>
+</main>
+
+<script>
+{
+const $=i=>document.getElementById(i),NS='http://www.w3.org/2000/svg';
+const calm=matchMedia('(prefers-reduced-motion:reduce)');
+const pop=m=>{let c=0;while(m){m&=m-1;c++}return c};
+const rnd=a=>a[Math.random()*a.length|0];
+
+/* ---------- 棋盤與規則 ---------- */
+const OPT=[
+ ['mode','對手',[['pc','松鼠電腦'],['two','兩個人玩']]],
+ ['level','程度',[['1','簡單'],['2','普通'],['3','困難']]],
+ ['rows','葡萄',[['5','15 顆'],['6','21 顆']]],
+ ['pick','拿法',[['line','排成一線'],['any','隨便挑']]],
+ ['end','最後一顆',[['sour','酸的，輸'],['sweet','甜的，贏']]]
+];
+let S={mode:'pc',level:'2',rows:'5',pick:'line',end:'sour',mask:0,hist:[],sel:0,phase:'pick',turn:0,winner:-1,counted:false,score:{pc:[0,0],two:[0,0]},note:''};
+let B,W,wkey='',timer=0,drag=null;
+
+function build(rows){
+  const at={},cells=[],moves=[],size=370/rows,r=size*.486;
+  for(let y=0;y<rows;y++)for(let x=0;x<rows-y;x++){at[y+'_'+x]=cells.length;cells.push({y,x,cx:240+(x-(rows-y-1)/2)*size,cy:164+r+y*size*.866})}
+  for(const c of cells){
+    let one=1<<at[c.y+'_'+c.x];moves.push(one);
+    for(const [dy,dx] of [[0,1],[1,0],[1,-1]]){let m=one;for(let s=1;s<3;s++){const q=at[(c.y+dy*s)+'_'+(c.x+dx*s)];if(q===undefined)break;m|=1<<q;moves.push(m)}}
+  }
+  return{rows,cells,moves,r,full:(1<<cells.length)-1};
+}
+/* W[局面]=1 代表輪到的人只要不失誤就會贏 */
+function solve(){
+  const key=S.rows+S.pick+S.end;if(key===wkey)return;wkey=key;
+  const zero=S.end==='sour'?1:0,n=B.cells.length;
+  if(S.pick==='any'){const c=[zero];for(let i=1;i<=n;i++)c[i]=[1,2,3].some(k=>k<=i&&!c[i-k])?1:0;W={at:m=>c[pop(m)]};return}
+  const mv=[...B.moves].sort((a,b)=>b-a),t=new Uint8Array(1<<n);t[0]=zero;
+  for(let m=1;m<t.length;m++)for(const v of mv)if((v&m)===v&&!t[m^v]){t[m]=1;break}
+  W={at:m=>t[m]};
+}
+function options(m){
+  const line=B.moves.filter(v=>(v&m)===v);
+  if(S.pick==='line')return line;
+  const bits=B.cells.map((_,i)=>1<<i).filter(b=>b&m),out=[...line];
+  for(const k of [2,3])if(bits.length>=k&&!line.some(v=>pop(v)===k)){let v=0;for(const b of [...bits].sort(()=>Math.random()-.5).slice(0,k))v|=b;out.push(v)}
+  return out;
+}
+const legal=v=>v&&(v&S.mask)===v&&(S.pick==='any'?pop(v)<=3:B.moves.includes(v));
+/* 包含這些葡萄的最短合法拿法 */
+const cover=v=>legal(v)?v:S.pick==='any'?0:B.moves.filter(m=>(m&v)===v&&(m&S.mask)===m).sort((a,b)=>pop(a)-pop(b))[0]||0;
+function best(m){
+  const o=options(m),w=o.filter(v=>!W.at(m^v));
+  if(w.length)return{v:rnd(w),win:true};
+  let top=[],low=9;
+  for(const v of o){const left=m^v;if(!left)continue;const q=options(left),k=q.filter(z=>!W.at(left^z)).length/q.length;if(k<low-1e-9){low=k;top=[v]}else if(k<low+1e-9)top.push(v)}
+  return{v:rnd(top.length?top:o),win:false};
+}
+function think(m){
+  const safe=options(m).filter(v=>S.end==='sweet'||m^v),any=()=>rnd(safe.length?safe:options(m));
+  if(S.level==='3')return best(m).v;
+  if(S.level==='2')return pop(m)<=6||Math.random()<.45?best(m).v:any();
+  return any();
+}
+
+/* ---------- 流程 ---------- */
+const pc=()=>S.mode==='pc',name=p=>pc()?['你','松鼠'][p]:['白頭翁','松鼠'][p];
+const mine=()=>S.phase==='play'&&!(pc()&&S.turn===1);
+function fresh(note=''){
+  clearTimeout(timer);if(!B||B.rows!=S.rows){B=build(+S.rows);draw()}solve();
+  Object.assign(S,{mask:B.full,hist:[],sel:0,phase:'pick',turn:0,winner:-1,counted:false,note});render();
+}
+function begin(p,note=''){S.phase='play';S.turn=p;S.note=note;render();robot()}
+function robot(){
+  clearTimeout(timer);if(S.phase!=='play'||mine())return;
+  timer=setTimeout(()=>{S.sel=think(S.mask);render();timer=setTimeout(()=>eat(S.sel),650)},800);
+}
+function eat(v){
+  if(S.phase!=='play'||!legal(v))return;
+  const p=S.turn;S.hist.push({p,v,m:S.mask});S.mask^=v;S.sel=0;S.note='';
+  if(!S.mask){
+    S.phase='over';S.winner=S.end==='sour'?1-p:p;
+    if(!S.counted){S.score[S.mode][S.winner]++;S.counted=true}
+    const k=turning();
+    S.note=k<0?`${name(1-S.winner)}全程沒失誤，只是${S.hist[0].p===S.winner?'後手':'先手'}比較吃虧`:`第 ${k+1} 手是關鍵，點紀錄可以回去重下`;
+  }else S.turn=1-p;
+  render();chew(p);robot();
+}
+/* 輸家最後一次把贏面送出去的那一手 */
+function turning(){for(let i=S.hist.length-1;i>=0;i--){const h=S.hist[i];if(h.p!==S.winner&&W.at(h.m))return i}return-1}
+function rewind(i){
+  clearTimeout(timer);const h=S.hist[i];S.hist=S.hist.slice(0,i);
+  Object.assign(S,{mask:h.m,turn:h.p,sel:0,phase:'play',winner:-1,note:''});render();robot();
+}
+const undoAt=()=>{for(let i=S.hist.length-1;i>=0;i--)if(!pc()||S.hist[i].p===0)return i;return-1};
+function hint(){
+  const b=best(S.mask);S.sel=b.v;
+  S.note=b.win?'這樣拿，之後不失誤就會贏':'這個局面不利，先這樣拿，等對手失誤';render();
+}
+function guess(a){
+  const n=['剪刀','石頭','布'],b=Math.random()*3|0,d=(a-b+3)%3;
+  if(!d){S.note=`都出${n[a]}，再猜一次`;return render()}
+  begin(d===1?0:1,`你出${n[a]}，松鼠出${n[b]}，${d===1?'你':'松鼠'}先拿`);
+}
+
+/* ---------- 選葡萄 ---------- */
+function tap(i){
+  if(!mine())return;const b=1<<i;if(!(S.mask&b))return;S.note='';
+  if(S.sel&b)S.sel=legal(S.sel^b)?S.sel^b:0;
+  else{const c=cover(S.sel|b);if(!c&&S.pick==='any')S.note='一次最多 3 顆';else S.sel=c||b}
+  render();
+}
+const hit=e=>document.elementFromPoint(e.clientX,e.clientY)?.closest?.('.g')?.dataset.i;
+$('grapes').addEventListener('pointerdown',e=>{const g=e.target.closest('.g');if(!g||!mine()||e.button)return;if(g.hasPointerCapture?.(e.pointerId))g.releasePointerCapture(e.pointerId);drag={a:+g.dataset.i,on:false}});
+addEventListener('pointermove',e=>{
+  if(!drag)return;const i=hit(e);if(i===undefined||(+i===drag.a&&!drag.on))return;
+  if(!drag.on){drag.on=true;drag.set=1<<drag.a}
+  const c=S.pick==='any'?cover(drag.set|=pop(drag.set)<3?1<<i:0):cover(1<<drag.a|1<<i);
+  if(c&&c!==S.sel){S.sel=c;S.note='';render()}
+});
+addEventListener('pointerup',()=>{if(drag&&!drag.on)tap(drag.a);drag=null});
+addEventListener('pointercancel',()=>drag=null);
+$('grapes').addEventListener('click',e=>{const g=e.target.closest('.g');if(g&&e.detail===0)tap(+g.dataset.i)});
+$('grapes').addEventListener('keydown',e=>{const g=e.target.closest('.g');if(g&&(e.key==='Enter'||e.key===' ')){e.preventDefault();tap(+g.dataset.i)}});
+
+/* ---------- 畫面 ---------- */
+const MOUTH=[[146,60],[352,66]];
+function draw(){
+  const r=B.r;
+  $('stems').innerHTML=`<path d="M240 132V${B.cells.at(-1).cy}" stroke-width="8"/>`+B.cells.map(c=>`<path d="M240 ${c.cy-r*.9}Q${(240+c.cx)/2} ${c.cy-r*.9} ${c.cx} ${c.cy-r*.2}" stroke-width="5"/><circle cx="${c.cx}" cy="${c.cy-r*.2}" r="4.500" style="fill:var(--leaf2)" stroke="none"/>`).join('');
+  $('grapes').innerHTML=B.cells.map((c,i)=>`<g class="g" data-i="${i}" role="button" transform="translate(${c.cx} ${c.cy})" aria-label="第 ${c.y+1} 排第 ${c.x+1} 顆"><g class="in"><circle class="body" r="${r}"/><ellipse cx="${-r*.36}" cy="${-r*.44}" rx="${r*.3}" ry="${r*.17}" transform="rotate(-38 ${-r*.36} ${-r*.44})" fill="#fff" fill-opacity=".62"/><path d="M${r*.3} ${r*.78}A${r*.84} ${r*.84} 0 0 0 ${r*.8} ${r*.24}" fill="none" stroke="#fff" stroke-opacity=".24" stroke-width="${r*.1}" stroke-linecap="round"/><g class="face" transform="scale(${r/36})" fill="none" stroke="#33470a" stroke-width="3.200" stroke-linecap="round" stroke-linejoin="round"></g><circle class="ring" r="${r+1.5}"/></g></g>`).join('');
+}
+const SOUR='<path d="M-16-8L-8-3L-16 2M16-8L8-3L16 2M-9 15Q-4.500 9 0 14T9 13"/>',SWEET='<path d="M-15-2Q-11-9-7-2M7-2Q11-9 15-2M-9 9Q0 19 9 9"/>';
+function chew(p){
+  const b=$('c'+p).querySelector('.b');if(calm.matches||!b.animate)return;
+  b.animate([{transform:'none'},{transform:'translateY(-7px) rotate('+(p?-4:4)+'deg)'},{transform:'none'},{transform:'translateY(-4px)'},{transform:'none'}],{duration:620,delay:280});
+}
+function render(){
+  const over=S.phase==='over',left=pop(S.mask),n=pop(S.sel),me=mine(),by={};
+  for(const h of S.hist)B.cells.forEach((_,i)=>{if(h.v>>i&1)by[i]=h.p});
+  $('board').classList.toggle('wait',!me);
+  document.querySelectorAll('.g').forEach((g,i)=>{
+    const on=S.mask>>i&1,sel=S.sel>>i&1,last=!!on&&left===1,c=B.cells[i],t=g.firstChild;
+    g.classList.toggle('gone',!on);g.classList.toggle('sel',!!sel);g.classList.toggle('last',last);
+    if(last)g.querySelector('.face').innerHTML=S.end==='sour'?SOUR:SWEET;
+    g.setAttribute('tabindex',on&&me?0:-1);g.setAttribute('aria-pressed',!!sel);g.setAttribute('aria-hidden',!on);
+    t.style.transform=on?'':`translate(${MOUTH[by[i]][0]-c.cx}px,${MOUTH[by[i]][1]-c.cy}px) scale(.3)`;
+  });
+  const loser=over?1-S.winner:-1;
+  [0,1].forEach(p=>{const c=$('c'+p).classList;c.toggle('sour',p===loser&&S.end==='sour');c.toggle('happy',over&&p===S.winner)});
+  const sp=over?(S.end==='sour'?loser:S.winner):S.turn;
+  $('say').style.display=S.phase==='pick'?'none':'';
+  $('tail').setAttribute('d',sp?'M306 44L340 58L304 56Z':'M186 44L154 58L190 56Z');
+  $('say').querySelector('text').textContent=over?(S.end==='sour'?'好酸喔！':'好甜喔！'):left===1&&S.end==='sour'?'只剩酸的了':pc()&&sp?'我想一下':n?`要吃 ${n} 顆`:'輪到我了';
+
+  let st,a='';
+  if(S.phase==='pick'){
+    st=pc()?'先猜拳，贏的先拿':'兩個人猜拳，贏的先拿';
+    a=pc()?['剪刀','石頭','布'].map((t,i)=>`<button data-a="g${i}">${t}</button>`).join(''):'<button data-a="b0">白頭翁先拿</button><button data-a="b1">松鼠先拿</button>';
+  }else if(over){
+    st=S.end==='sour'?`${name(loser)}吃到酸葡萄，${name(S.winner)}贏了`:`${name(S.winner)}吃到最後一顆，贏了`;
+    a='<button class="go" data-a="new">再來一場</button>';
+  }else{
+    st=me?(n?`${pc()?'你':name(S.turn)}選了 ${n} 顆`:`換${name(S.turn)}，${left>1?`挑 1 到 ${Math.min(3,left)} 顆`:'只剩這顆了'}`):(n?`松鼠要吃 ${n} 顆`:'松鼠在想要吃哪幾顆');
+    a=`<button class="go" data-a="eat" ${me&&n?'':'disabled'}>${me&&n?`吃掉 ${n} 顆`:'吃掉'}</button><button data-a="hint" ${me?'':'disabled'}>提示</button><button data-a="undo" ${undoAt()<0||!me?'disabled':''}>悔棋</button><button data-a="new">重來</button>`;
+  }
+  const say=(el,t)=>{if(el.textContent!==t)el.textContent=t};
+  say($('status'),st);say($('note'),S.note||(S.phase==='play'?`還剩 ${left} 顆`:''));
+  if($('acts').dataset.h!==a){const f=document.activeElement?.dataset?.a;$('acts').innerHTML=a;$('acts').dataset.h=a;if(f)$('acts').querySelector(`[data-a="${f}"]:not(:disabled)`)?.focus()}
+  const w=S.score[S.mode];
+  $('score').innerHTML=`<span><b>${w[0]}</b>${name(0)}</span><span>贏的場數</span><span><b>${w[1]}</b>${name(1)}</span>`;
+  const k=over?turning():-1,q=100/B.rows;
+  $('log').innerHTML=S.hist.map((h,j)=>`<button data-j="${j}" ${over?'':'disabled'} class="${j===k?'key':''}" aria-label="第 ${j+1} 手，${name(h.p)}吃 ${pop(h.v)} 顆${over?'，回到這一手':''}"><svg viewBox="0 0 100 ${q*(1+(B.rows-1)*.866)}">${B.cells.map((c,i)=>{const e=h.v>>i&1,o=h.m>>i&1;return`<circle cx="${50+(c.x-(B.rows-c.y-1)/2)*q}" cy="${q/2+c.y*q*.866}" r="${q*(o?.43:.14)}" fill="${e?'#d6ec7e':o?'#a78cc6':'#ffffff66'}"/>`}).join('')}</svg>${j+1} ${name(h.p)}</button>`).join('');
+  document.querySelectorAll('#opts input').forEach(x=>x.checked=S[x.name]===x.value);
+  $('f-level').hidden=!pc();
+  $('sub').textContent=S.end==='sour'?'輪流吃葡萄，別吃到最後那顆酸的':'輪流吃葡萄，搶到最後那顆甜的';
+  $('rule').textContent=`兩個人輪流吃，每次 1 到 3 顆，${S.pick==='line'?'要相鄰而且排成一直線（橫的、斜的都可以，中間不能有空格）':'想拿哪幾顆都可以'}。吃到最後一顆的人${S.end==='sour'?'輸':'贏'}。點葡萄或用手指劃過去來選。改葡萄、拿法或最後一顆會重新開始。`;
+  try{localStorage.setItem('grape-chess',JSON.stringify({mode:S.mode,level:S.level,rows:S.rows,pick:S.pick,end:S.end,score:S.score}))}catch{}
+}
+$('opts').innerHTML=OPT.map(([k,t,v])=>`<fieldset id="f-${k}"><legend>${t}</legend><div class="seg">${v.map(([a,b])=>`<label><input type="radio" name="${k}" id="${k}-${a}" value="${a}">${b}</label>`).join('')}</div></fieldset>`).join('');
+$('opts').addEventListener('change',e=>{const{name:k,value}=e.target;S[k]=value;k==='level'?render():fresh()});
+$('opts').addEventListener('submit',e=>e.preventDefault());
+document.querySelector('.side').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.j)return rewind(+b.dataset.j);
+  const a=b.dataset.a;
+  if(a==='eat'&&mine())eat(S.sel);else if(a==='hint'&&mine())hint();else if(a==='undo')rewind(undoAt());else if(a==='new')fresh();
+  else if(a?.[0]==='g')guess(+a[1]);else if(a?.[0]==='b')begin(+a[1]);
+});
+
+/* ---------- 開始 ---------- */
+const start=d=>{
+  try{Object.assign(S,JSON.parse(localStorage.getItem('grape-chess')||'{}'))}catch{}
+  if(d&&d.S&&d.S.hist){S=d.S;B=build(+S.rows);draw();solve();render();robot()}else fresh();
+};
+const hot=window.claude?.hot;
+hot?.snapshot?.(()=>({S}));
+hot?.ready?hot.ready(start):start(hot?.data??{});
+}
+</script>
+</body>
+</html>
