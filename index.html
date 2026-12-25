@@ -175,7 +175,7 @@ const rnd=a=>a[Math.random()*a.length|0];
 const OPT=[
  ['mode','對手',[['pc','松鼠電腦'],['two','兩個人玩']]],
  ['level','程度',[['1','簡單'],['2','普通'],['3','困難']]],
- ['rows','葡萄',[['5','15 顆'],['6','21 顆']]],
+ ['rows','葡萄',[['3','6 顆'],['4','10 顆'],['5','15 顆'],['6','21 顆']]],
  ['pick','拿法',[['line','排成一線'],['any','隨便挑']]],
  ['end','最後一顆',[['sour','酸的，輸'],['sweet','甜的，贏']]]
 ];
@@ -352,6 +352,9 @@ document.querySelector('.side').addEventListener('click',e=>{
 /* ---------- 開始 ---------- */
 const start=d=>{
   try{Object.assign(S,JSON.parse(localStorage.getItem('grape-chess')||'{}'))}catch{}
+  /* 網址加 ?n=6、10、15、21 可以直接指定顆數，並回到上課用的標準規則 */
+  const n={6:'3',10:'4',15:'5',21:'6'}[new URLSearchParams(location.search).get('n')];
+  if(n)Object.assign(S,{mode:'pc',level:'2',rows:n,pick:'line',end:'sour'});
   if(d&&d.S&&d.S.hist){S=d.S;B=build(+S.rows);draw();solve();render();robot()}else fresh();
 };
 const hot=window.claude?.hot;
